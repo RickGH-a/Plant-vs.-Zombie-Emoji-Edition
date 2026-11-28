@@ -1378,10 +1378,15 @@
             const host = document.getElementById('game-layer');
             const shadow = host.attachShadow({ mode: 'open' });
             const css = document.createElement('style');
-            css.textContent = (document.getElementById('pvz-styles') || {}).textContent + SHADOW_UTILITY_CSS;
+            const inline = document.getElementById('pvz-styles');
+            css.textContent = (inline ? inline.textContent : '') + SHADOW_UTILITY_CSS;
             const layer = document.createElement('div');
             layer.style.cssText = 'position:absolute;inset:0';
-            shadow.append(css, layer);
+            shadow.append(css);
+            // Split build: the entity CSS lives in the linked stylesheets, so mirror them into the shadow tree
+            // (document styles do not pierce a shadow root). Without this, sprites lose all sizing/positioning.
+            if (!inline) document.querySelectorAll('link[rel="stylesheet"][href*="src/css/"]').forEach(l => { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = l.getAttribute('href'); shadow.append(c); });
+            shadow.append(layer);
             gameLayerEl = layer;
             projCanvas = document.createElement('canvas');
             projCanvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:15;pointer-events:none';
