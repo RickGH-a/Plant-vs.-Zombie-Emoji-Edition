@@ -728,7 +728,7 @@
             const selectedLevels = data.selectedLevels && typeof data.selectedLevels === 'object' ? data.selectedLevels : {};
             // Migration: preserve starter plants, plants already in the player's old deck, and plants with prior upgrades.
             const owned = Array.isArray(data.unlockedPlants) ? data.unlockedPlants.filter(k=>PLANT_TYPES[k]) : [...STARTER_PLANTS, ...selectedDeck, ...Object.keys(levels)];
-            return { fertilizer:Math.max(0,Number(data.fertilizer)||0), levels, selectedLevels, unlockedPlants:[...new Set([...STARTER_PLANTS,...owned])], cheatAll:!!data.cheatAll, chestsClaimed:(Array.isArray(data.chestsClaimed)?data.chestsClaimed:[]).map(Number).filter(n=>n>=0&&n<12).filter((n,i,a)=>a.indexOf(n)===i), fusionsUnlocked:(Array.isArray(data.fusionsUnlocked)?data.fusionsUnlocked:[]).filter(k=>typeof k==='string'), lastWinDay:typeof data.lastWinDay==='string'?data.lastWinDay:'' };
+            return { fertilizer:Math.max(0,Number(data.fertilizer)||0), levels, selectedLevels, unlockedPlants:[...new Set([...STARTER_PLANTS,...owned])], cheatAll:!!data.cheatAll, chestsClaimed:(Array.isArray(data.chestsClaimed)?data.chestsClaimed:[]).map(Number).filter(n=>n>=0&&n<12).filter((n,i,a)=>a.indexOf(n)===i), fusionsUnlocked:(Array.isArray(data.fusionsUnlocked)?data.fusionsUnlocked:[]).filter(k=>typeof k==='string'), lastWinDay:typeof data.lastWinDay==='string'?data.lastWinDay:'', endlessSplicer:(data.endlessSplicer&&typeof data.endlessSplicer==='object')?data.endlessSplicer:undefined };
         }
         // Growth chests: unlocked by the total number of first-time clears (stage x zombie level pairs).
         const CHEST_C1 = ['snowpea','firepea','cactus'];
@@ -4622,7 +4622,7 @@
             enforceVisualEffectLimits();
             processPlantDeathsAndAirDrops(); npUpdate(now);
 
-            if (now - lastSunDropTime > 8000 && !window.__LESSON) {
+            if (now - lastSunDropTime > 8000 && !window.__LESSON && !window.__ENDLESS) {
                 spawnSkySun();
                 lastSunDropTime = now;
             }
@@ -5455,7 +5455,7 @@
             });
 
             starRun.ticks++; trackPlantLosses(); if (starRun.ticks % 10 === 0) updateStarGoals();
-            if (!window.__REV_ON && !window.__LESSON && zombiesSpawned >= totalZombiesInWave && zombies.length === 0 && airDrops.length === 0) {
+            if (!window.__REV_ON && !window.__LESSON && !window.__ENDLESS && zombiesSpawned >= totalZombiesInWave && zombies.length === 0 && airDrops.length === 0) {
                 if (currentWave < maxWaves) {
                     currentWave++;
                     if (waveNumEl) waveNumEl.textContent = currentWave;
