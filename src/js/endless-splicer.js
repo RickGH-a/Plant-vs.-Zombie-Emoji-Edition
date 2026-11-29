@@ -12,7 +12,10 @@
     const SAVE_KEY = 'pvz_v69_endless_splicer_run';
     const TW = 12.5, RH = 20;
     const M = L => Math.pow(1.55, (L || 1) - 1);
-    const ALL_KEYS = Object.keys(PLANT_TYPES);
+    const BANNED = ['sunflower', 'twinsunflower', 'primalsunflower', 'sunshroom'];   // sun is locked in this mode, so sun producers are removed
+    const ALL_KEYS = Object.keys(PLANT_TYPES).filter(k => !BANNED.includes(k));
+    const FXC = (n, ...a) => { try { if (window.EGFX && window.EGFX[n]) return window.EGFX[n](...a); } catch (e) { try { console.warn('fx', n, e); } catch (_) { } } };
+    const WAVES = 1, START_SUN = 500, stageSun = S => 450 + 100 * (S - 1);
     const pinfo = k => PLANT_TYPES[k] || { name: k, emoji: '🌿', cost: 50 };
     const now = () => Date.now();
     const rint = n => (Math.random() * n) | 0;
@@ -158,21 +161,24 @@
         hudEl.innerHTML = `
             <div class="eg-row eg-stats">
                 <span class="eg-chip st" id="eg-stage">Stage 1</span>
-                <span class="eg-chip" id="eg-wave">Wave 0/5</span>
+                <span class="eg-chip" id="eg-wave">Wave 0/1</span>
                 <span class="eg-chip mu" title="Mutagen: Mutation Lab merges and draft rerolls">🧬 <b id="eg-mut">25</b></span>
                 <span class="eg-chip ph" id="eg-phase">PREP</span>
             </div>
-            <div class="eg-row eg-btns">
-                <button class="eg-btn go" id="eg-go" onclick="egStartWave()">⚔️ Start Wave</button>
-                <button class="eg-btn" id="eg-lab" onclick="egOpenLab()">🧪 Lab</button>
-                <button class="eg-btn" id="eg-recall" onclick="egTool('recall')" title="Return a lawn plant to reserve (100% sun refund in PREP, 50% in combat)">↩️ Recall</button>
-                <button class="eg-btn" id="eg-move" onclick="egTool('move')" title="Swap two lawn tiles (free in PREP, 25☀️ in combat)">↔️ Move</button>
-                <button class="eg-btn" onclick="egOpenLibrary()">📚 DNA</button>
-                <button class="eg-btn sv" id="eg-save" onclick="egSaveQuit()">💾 Save &amp; Quit</button>
-            </div>
+            <div class="eg-row eg-btns"><button class="eg-btn go" id="eg-go" onclick="egStartWave()">⚔️ Start Wave</button></div>
             <div class="eg-row eg-relics" id="eg-relics"></div>
             <div class="eg-hint" id="eg-hint"></div>`;
         left.insertBefore(hudEl, bar);
+        // tool buttons live in the right rail, under the speed control
+        const tools = document.createElement('div'); tools.id = 'eg-tools';
+        tools.innerHTML = `<div class="eg-tools-t">🧬 Gene Tools</div><div class="eg-tools-g">
+                <button class="eg-btn" id="eg-lab" onclick="egOpenLab()">🧪 Lab</button>
+                <button class="eg-btn" id="eg-recall" onclick="egTool('recall')" title="Return a lawn plant to reserve (100% sun refund in PREP, 50% in combat)">↩️ Recall</button>
+                <button class="eg-btn" id="eg-move" onclick="egTool('move')" title="Swap two lawn tiles (always free)">↔️ Move</button>
+                <button class="eg-btn" onclick="egOpenLibrary()">📚 DNA</button>
+                <button class="eg-btn sv wide" id="eg-save" onclick="egSaveQuit()">💾 Save &amp; Quit</button></div>`;
+        const flow = $('game-flow-controls'), rail = $('game-right-rail');
+        if (flow && flow.parentNode) flow.parentNode.insertBefore(tools, flow.nextSibling); else if (rail) rail.appendChild(tools);
         bar.classList.add('eg-roster');
         bar.addEventListener('click', ev => {
             if (!window.__ENDLESS || !E) return;
@@ -210,7 +216,8 @@
     }
     function hud() {
         if (!E || !SV.ui) return;
-        $('eg-stage').textContent = 'Stage ' + E.stage; $('eg-wave').textContent = 'Wave ' + Math.max(0, E.wave) + '/5';
+        $('eg-stage').textContent = 'Stage ' + E.stage; $('eg-wave').textContent = 'Wave ' + Math.max(0, E.wave) + '/' + WAVES;
+        if (E._lm != null && E.mutagen !== E._lm) FXC('mutagen', E.mutagen - E._lm); E._lm = E.mutagen;
         $('eg-mut').textContent = E.mutagen; $('eg-phase').textContent = E.phase.replace('_', ' ');
         const prep = E.phase === 'PREP';
         $('eg-go').style.display = prep ? '' : 'none'; $('eg-save').style.display = prep ? '' : 'none';
@@ -263,11 +270,11 @@
             if (!E.moveFrom) { if (plant) { E.moveFrom = plant; hud(); } return; }
             const a = E.moveFrom; E.moveFrom = null;
             if (!plants.includes(a)) { hud(); return; }
-            const cost = prep ? 0 : 25; if (E.moveFrom == null && sun < cost) { toast('Need ' + cost + ' ☀️ to move during combat'); hud(); return; }
+            const cost = 0;
             if (a.r === r && a.c === c) { hud(); return; }
             const b = realPlantAt(r, c);
             if (b) { b.r = a.r; b.c = a.c; }
-            a.r = r; a.c = c; if (cost) addSun(-cost); try { playSound('plant'); } catch (_) { }
+            a.r = r; a.c = c; if (cost) addSun(-cost); try { playSound('plant'); } catch (_) { } FXC('deploy', c, r);
             hud(); return;
         }
         if (E.sel) {
@@ -294,7 +301,7 @@
         const added = plants.filter(p => !pl0.includes(p));
         const ok = (info.cost > 0 && sun < adj) || added.length > 0 || plants.length !== pl0.length;
         if (!ok) { sun = orig; E.sunExp = sun; updateSunDisplay(); return false; }
-        E.sunExp = sun; addReserve(key, level, -1);
+        E.sunExp = sun; addReserve(key, level, -1); FXC('deploy', c, r, level);
         const np = added.find(p => p.type === key) || added[0];
         if (np) regPlant(np, key, level);
         else if (EGA.archOf(key) === 'INSTANT_BOMB') { E.pendingReturn.push({ key, level }); EGA.addTotem(key, level, r, c); }
@@ -349,6 +356,7 @@
     function upgradeLawn(p, from) {
         const to = from + 1; p.level = to; E.placed[p.id].level = to; const mh = levelHealth(p.type, to); p._egBase = mh; p.maxHp = mh; p.hp = mh; p.attackSlowedUntil = 0; p.lastActionTime = now();
         try { fxRing((p.c + .5) * TW, (p.r + .5) * RH, '#f0abfc', 110, { grow: 2.4, duration: 600 }); emitParticles((p.c + .5) * TW, (p.r + .5) * RH, ['✨', '⭐', '🧬'], 6); } catch (_) { }
+        FXC('mergeLawn', to, (p.c + .5) * TW, (p.r + .5) * RH);
     }
     window.egMerge = function (k, n) {
         if (!E) return; const cost = mergeCost(); if (E.mutagen < cost) return;
@@ -358,7 +366,7 @@
         else if (lawn.length >= 2) { upgradeLawn(lawn[0], n); const b = lawn[1]; plants.splice(plants.indexOf(b), 1); b._egGone = true; delete E.placed[b.id]; }
         else return;
         E.mutagen -= cost; const m = meta(); if (n + 1 > m.highestPlantLevel) { m.highestPlantLevel = n + 1; checkBadges(); }
-        try { playSound('levelup'); } catch (_) { }
+        if (!FXC('mergeLab', n + 1, window.event && window.event.target)) { try { playSound('levelup'); } catch (_) { } }
         const lm = $('eg-labmut'); if (lm) lm.textContent = E.mutagen;
         const lab = document.querySelector('#eg-modal .eg-lab'); if (lab) lab.innerHTML = labRows();
         renderRoster(); hud();
@@ -378,10 +386,9 @@
     function newRun() {
         return {
             stage: 1, wave: 0, phase: 'PREP', mutagen: 25, roster: {
-                sunflower: { plantKey: 'sunflower', reserveCounts: { 1: 2 }, abilities: [] },
                 peashooter: { plantKey: 'peashooter', reserveCounts: { 1: 3 }, abilities: [] },
                 wallnut: { plantKey: 'wallnut', reserveCounts: { 1: 2 }, abilities: [] }
-            }, relics: [], placed: {}, hpMem: {}, pendingReturn: [], respawns: [], sel: null, tool: null, moveFrom: null, draft: null, q: [], wStart: 0, sunExp: 300, zprev: new Map(), lastNow: 0, hudAt: 0
+            }, relics: [], placed: {}, hpMem: {}, pendingReturn: [], respawns: [], sel: null, tool: null, moveFrom: null, draft: null, q: [], wStart: 0, sunExp: START_SUN, zprev: new Map(), lastNow: 0, hudAt: 0
         };
     }
     function hideScreens() { ['plant-select-screen', 'adventure-map-screen', 'tier-picker-screen', 'plant-store-screen', 'plant-profile-screen', 'guide-screen', 'save-progress-screen', 'modal', 'selection-screen'].forEach(i => { const e = $(i); if (e) e.classList.add('hidden'); }); ['rev-map-screen', 'rev-select-screen'].forEach(i => { const e = $(i); if (e) e.classList.remove('on'); }); }
@@ -396,10 +403,10 @@
         window.__egAllowReset = true; try { resetGame(); } finally { window.__egAllowReset = false; } MAX_ENERGY_BEANS = 5;
         E = newRun(); window.__egState = E;
         zombies = []; plants = []; projectiles = []; suns = []; EGA.reset(); ovMap.forEach(o => o.el.remove()); ovMap.clear();
-        totalZombiesInWave = 1; zombiesSpawned = 1; lastSunDropTime = 1e15; const mx = $('max-waves'); if (mx) mx.textContent = '5';
-        sun = 300; energyBeans = 1; seedCooldowns = {};
+        totalZombiesInWave = 1; zombiesSpawned = 1; lastSunDropTime = 1e15; const mx = $('max-waves'); if (mx) mx.textContent = String(WAVES);
+        sun = START_SUN; energyBeans = 1; seedCooldowns = {};
         if (saved) {
-            E.stage = saved.stage; E.mutagen = saved.mutagen; E.roster = saved.roster; E.relics = saved.relics || []; E.draft = saved.draft; E.pendingReturn = saved.pend || [];
+            E.stage = saved.stage; E.mutagen = saved.mutagen; E.roster = saved.roster; BANNED.forEach(k => { delete E.roster[k]; }); saved.lawn = (saved.lawn || []).filter(o => !BANNED.includes(o.key)); saved.pend = (saved.pend || []).filter(o => !BANNED.includes(o.key)); E.relics = saved.relics || []; E.draft = saved.draft; E.pendingReturn = saved.pend || [];
             sun = saved.sun; energyBeans = Math.min(MAX_ENERGY_BEANS, saved.beans || 0);
             (saved.lawn || []).forEach(o => { const p = egSpawnPlant(o.key, o.level, o.r, o.c); p.isNew = false; regPlant(p, o.key, o.level); p.hp = Math.max(1, Math.round(p.maxHp * (o.ratio || 1))); p._egHp = p.hp; });
             E.phase = saved.phase;
@@ -446,10 +453,10 @@
         const p = POOL[tier].filter(okType); return p[rint(p.length)];
     }
     function buildWave(S, w) {
-        let n = Math.floor((4 + 1.1 * S) * (.6 + .2 * w)); if (w === 5) n = Math.floor(n * 1.3); n = Math.min(n, 90);
-        const dur = 9000 + w * 1200 + Math.min(10000, S * 200), list = [];
+        let n = Math.floor((4 + 1.1 * S) * 1.4); n = Math.min(n, 90);   // each stage = one wave, sized like the original wave 4
+        const dur = 9000 + 4 * 1200 + Math.min(10000, S * 200), list = [];
         for (let i = 0; i < n; i++) list.push({ t: i / n * dur, type: pickType(S) });
-        if (w === 5 && S % 5 === 0) { const nb = 1 + Math.floor(S / 10); for (let i = 0; i < nb; i++) list.push({ t: dur * (.35 + .15 * i), type: BOSSES[rint(BOSSES.length)], boss: true }); }
+        if (w === WAVES && S % 5 === 0) { const nb = 1 + Math.floor(S / 10); for (let i = 0; i < nb; i++) list.push({ t: dur * (.35 + .15 * i), type: BOSSES[rint(BOSSES.length)], boss: true }); }
         return list.sort((a, b) => a.t - b.t);
     }
     function spawnZ(o) {
@@ -462,10 +469,24 @@
         if (!E || E.phase !== 'PREP') return; saveRun(); closeModal2();
         E.phase = 'COMBAT'; E.sel = E.tool = null; E.wave = 0; nextWave(); renderRoster(); hud();
     };
+    // ---- kill drops: zombies can drop a plant seed straight into the roster
+    function killDrop(z) {
+        if (!E || E.phase !== 'COMBAT' || z._egClone) return;
+        E.drops = E.drops || 0; if (E.drops >= 10) return;
+        const big = z._egBoss ? 1 : (z.maxHp >= 500 ? .18 : .06);
+        if (Math.random() >= big + .004 * Math.min(10, E.stage)) return;
+        const seed = rollAwardSeed(E.roster, ALL_KEYS); E.drops++;
+        addReserve(seed.plantKey, seed.level, 1); renderRoster(); hud();
+        const info = pinfo(seed.plantKey);
+        try { fxLabel('🎁 ' + info.emoji + ' Lv.' + seed.level, z.x + 3, (z.r + .5) * RH - 6, seed.isNewSpecies ? '#fbbf24' : '#a7f3d0', 18); } catch (_) { }
+        FXC('drop', z.x + 3, (z.r + .5) * RH, seed, info);
+        const m = meta(); if (seed.isNewSpecies) toast('✨ New species dropped: ' + info.name + '!');
+    }
     function nextWave() {
         E.wave++; E.q = buildWave(E.stage, E.wave); E.qi = 0; E.wStart = now();
         const w = $('wave-num'); if (w) w.textContent = E.wave; hud();
-        try { fxLabel(E.wave === 5 ? 'FINAL SURGE!' : 'WAVE ' + E.wave, 50, 45, E.wave === 5 ? '#fb7185' : '#fde68a', 30); } catch (_) { }
+        FXC('wave', E.wave, E.wave === WAVES, E.stage % 5 === 0 && E.wave === WAVES, E.stage);
+        try { fxLabel(E.stage % 5 === 0 ? 'ELITE WAVE!' : 'WAVE!', 50, 45, E.stage % 5 === 0 ? '#fb7185' : '#fde68a', 30); } catch (_) { }
     }
     const liveZ = () => zombies.filter(z => z.hp > 0 && !z.isTomb && z.type !== 'tomb' && !z.stationary);
     function econWave() {
@@ -473,7 +494,7 @@
         if (g) { E.mutagen += g; hud(); }
     }
     function stageClear() {
-        E.phase = 'REWARD_REVEAL'; E.sel = E.tool = null; zombies = []; projectiles = []; EGA.reset();
+        E.phase = 'REWARD_REVEAL'; E.sel = E.tool = null; FXC('stageClear', E.stage); zombies = []; projectiles = []; EGA.reset();
         // conservation: eaten plants and spent instant bombs regenerate into reserve
         Object.keys(E.placed).forEach(id => { const rec = E.placed[id]; const live = plants.some(p => String(p.id) === id && p.hp > 0); if (!live) { addReserve(rec.key, rec.level, 1); delete E.placed[id]; } });
         E.pendingReturn.forEach(x => addReserve(x.key, x.level, 1)); E.pendingReturn = []; E.respawns = [];
@@ -490,14 +511,15 @@
             <p>+${d.grant} 🧬 mutagen${d.fert ? ` · 🏆 Milestone! +${d.fert} 🧪 fertilizer` : ''}</p>
             <div class="eg-drop ${s.isNewSpecies ? 'new' : ''} t${tierOf(s.level)}"><div class="em">${info.emoji}</div><div><b>${s.isNewSpecies ? '✨ NEW SPECIES UNLOCKED' : '🎉 NEW SEED'}</b><br>Lv.${s.level} ${esc(info.name)}<br><span class="eg-dim">${EGA.archOf(s.plantKey).replace('_', ' ')} archetype</span></div></div>
             <div class="eg-actions"><button class="eg-btn go" onclick="egAfterReward()">Continue ➜</button></div></div>`);
-        try { playSound('levelup'); } catch (_) { }
+        if (!FXC('reward', s.isNewSpecies, s.level)) { try { playSound('levelup'); } catch (_) { } }
     }
     window.egAfterReward = function () { if (E.stage % 5 === 0 && !E.draft.relicDone) openRelic(); else openDraft(); };
     function openRelic() {
-        const pool = RELICS.slice().sort(() => Math.random() - .5).slice(0, 3);
+        FXC('relicOpen'); const pool = RELICS.slice().sort(() => Math.random() - .5).slice(0, 3);
         modal(`<h2>🏺 Relic Chest — Stage ${E.stage} Elite Finale</h2><p class="eg-dim">Pick 1 Lawn Relic. Relics stack.</p><div class="eg-cards">${pool.map(r => `<button class="eg-ccard" onclick="egPickRelic('${r.id}')"><span class="ic">${r.icon}</span><b>${r.name}</b><span>${r.desc}</span></button>`).join('')}</div>`);
     }
     window.egPickRelic = function (id) {
+        FXC('relicPick', window.event && window.event.target);
         E.relics.push(id); E.draft.relicDone = true;
         if (id === 'armor') plants.forEach(p => { p.maxHp *= 1.2; p.hp *= 1.2; p._egBase = (p._egBase || p.maxHp) * 1.2; p._egHp = p.hp; });
         hud(); openDraft();
@@ -512,22 +534,22 @@
             <div class="eg-actions"><button class="eg-btn" ${E.mutagen >= 15 ? '' : 'disabled'} onclick="egReroll()">🎲 Reroll · 15🧬 (you have ${E.mutagen})</button> <button class="eg-btn sv" onclick="egSaveQuit()">💾 Save &amp; Quit</button></div>`, 'wide');
     }
     function pick3() { const ids = EGA.list.map(a => a[0]).sort(() => Math.random() - .5); return ids.slice(0, 3); }
-    window.egReroll = function () { if (E.mutagen < 15) return; E.mutagen -= 15; E.draft.cards = pick3(); hud(); openDraft(); };
-    window.egPickAbility = function (id) { E.draft.pick = id; E.phase = 'DRAFT_TARGET_PLANT'; openTarget(); };
+    window.egReroll = function () { if (E.mutagen < 15) return; FXC('reroll'); E.mutagen -= 15; E.draft.cards = pick3(); hud(); openDraft(); };
+    window.egPickAbility = function (id) { FXC('dnaPick', EGA.by[id]); E.draft.pick = id; E.phase = 'DRAFT_TARGET_PLANT'; openTarget(); };
     function openTarget() {
         const id = E.draft.pick, a = EGA.by[id]; hud(); saveRun();
         modal(`<h2>🧬 Graft <span class="eg-gtag">${a.icon} ${esc(a.name)}</span> <span class="eg-dim">(step 2/2)</span></h2><p class="eg-dim">${esc(a.desc)}<br>Click a species to graft it permanently (all levels, on the lawn, in reserve and every future copy).</p>
             <div class="eg-targets">${Object.keys(E.roster).map(k => { const info = pinfo(k), n = E.roster[k].abilities.filter(x => x === id).length; return `<button class="eg-target" onclick="egGraft('${k}')" title="${esc(abilityTip(k))}"><span class="em">${info.emoji}</span><b>${esc(info.name)}</b><span class="eg-dim">${EGA.archOf(k).replace('_', ' ')}</span><span class="eg-pips">${pipsHtml(k)}</span>${n ? `<span class="eg-stack">×${n} → ×${n + 1}</span>` : ''}</button>`; }).join('')}</div>`, 'wide');
     }
     window.egGraft = function (k) {
-        const id = E.draft.pick; E.roster[k].abilities.push(id); const m = meta(); if (!m.discoveredAbilities.includes(id)) m.discoveredAbilities.push(id); saveMeta();
+        const id = E.draft.pick; FXC('graft', EGA.by[id], window.event && window.event.target); E.roster[k].abilities.push(id); const m = meta(); if (!m.discoveredAbilities.includes(id)) m.discoveredAbilities.push(id); saveMeta();
         toast(EGA.by[id].icon + ' ' + EGA.by[id].name + ' grafted onto ' + pinfo(k).name + '!');
         E.draft = null; E.stage++; closeModal2(); enterPrep(false); resumeGame();
     };
     function enterPrep(first) {
         E.phase = 'PREP'; E.wave = 0; E.hpMem = {};
         if (!first) {
-            addSun(300 + 50 * (E.stage - 1) - 0 + 100 * relicN('sundew') - 0);
+            addSun(stageSun(E.stage) + 150 * relicN('sundew')); E.drops = 0;
             plants.forEach(p => { if (p.hp > 0) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * .3); p._egHp = p.hp; } });
             if (relicN('beanbag')) { energyBeans = Math.min(MAX_ENERGY_BEANS, energyBeans + relicN('beanbag')); updateEnergyBeanDisplay(); }
             if (E.stage % 5 === 0 || relicN('mowers')) initLawnmowers();
@@ -578,7 +600,7 @@
         plants.forEach(p => { if (p._egHp != null) { const d = p._egHp - p.hp; if (d > .5) { try { EGA.onDamaged(p, d, t); } catch (e) { EGA.errors.push('dmg:' + e.message); } } p._egHp = p.hp; } });
         // ---- kills
         const cur = new Set(zombies);
-        E.zprev.forEach((z, id) => { if (!cur.has(z) && z.hp <= 0 && !z.isTomb && z.type !== 'tomb' && !z._egCounted) { z._egCounted = true; try { EGA.onKill(z, killerFor(z), t); } catch (e) { EGA.errors.push('kill:' + e.message); } } });
+        E.zprev.forEach((z, id) => { if (!cur.has(z) && z.hp <= 0 && !z.isTomb && z.type !== 'tomb' && !z._egCounted) { z._egCounted = true; try { EGA.onKill(z, killerFor(z), t); } catch (e) { EGA.errors.push('kill:' + e.message); } try { killDrop(z); } catch (e) { EGA.errors.push('drop:' + e.message); } } });
         E.zprev = new Map(zombies.map(z => [z, z]));
         // keep the Map keyed by object so we can test membership cheaply
         E.zprev = new Map(); zombies.forEach(z => E.zprev.set(z, z));
@@ -593,9 +615,9 @@
             while (E.qi < E.q.length && t - E.wStart >= E.q[E.qi].t) { spawnZ(E.q[E.qi]); E.qi++; }
             const done = E.qi >= E.q.length, left = liveZ().length;
             if (done && left === 0) {
-                if (E.wave < 5) { econWave(); if (!E.gap) E.gap = t + 2500; if (t >= E.gap) { E.gap = 0; nextWave(); } }
+                if (E.wave < WAVES) { econWave(); if (!E.gap) E.gap = t + 2500; if (t >= E.gap) { E.gap = 0; nextWave(); } }
                 else { econWave(); stageClear(); return; }
-            } else if (done && E.wave < 5 && t - E.wStart > 40000) { econWave(); nextWave(); }
+            } else if (done && E.wave < WAVES && t - E.wStart > 40000) { econWave(); nextWave(); }
         }
         if (t - E.hudAt > 250) { E.hudAt = t; hud(); renderRoster(); }
         renderOverlay();
@@ -610,7 +632,7 @@
 
     // ------------------------------------------------------------------ map portal (World 3)
     window.egPortalUnlocked = function () {
-        if (plantProgress && plantProgress.cheatAll) return true;
+        if (window.__egUnlock || (plantProgress && plantProgress.cheatAll)) return true;
         try { if (/[?&]endless=1/.test(location.search)) return true; } catch (_) { }
         for (let t = 1; t <= 12; t++) if ((starRecords[starKey(19, t)] || 0) > 0) return true;
         return false;
@@ -630,7 +652,7 @@
     window.egOpenMenu = function () {
         buildUI(); const s = loadSave(), m = meta();
         modal(`<div class="eg-reward"><h2>🧬 Endless Rift — Gene Splicer</h2>
-            <p class="eg-dim">Endless 5-wave stages. Own a finite roster, merge plants in the Mutation Lab, and graft 64 Universal DNA abilities onto whole species. Sun and mutagen come only from stage grants.</p>
+            <p class="eg-dim">Endless single-wave stages. Own a finite roster, merge plants in the Mutation Lab, and graft 64 Universal DNA abilities onto whole species. Sun and mutagen come only from stage grants.</p>
             <p>Best stage <b>${m.bestStage}</b> · Highest plant level <b>${m.highestPlantLevel}</b> · DNA discovered <b>${m.discoveredAbilities.length}/64</b></p>
             <div class="eg-actions">${s ? `<button class="eg-btn go" onclick="egResume()">▶️ Resume Stage ${s.stage}</button>` : ''}<button class="eg-btn ${s ? '' : 'go'}" onclick="egStartNew()">🧬 ${s ? 'New Run (discard save)' : 'Start Run'}</button><button class="eg-btn" onclick="egCloseMenu()">Back</button></div></div>`);
     };
