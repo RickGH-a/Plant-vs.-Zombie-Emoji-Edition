@@ -1,0 +1,19 @@
+/* Endless Gene Splicer — effects layer */
+#egfx-screen{position:fixed;inset:0;pointer-events:none;z-index:100001;overflow:hidden}
+.egfx-p{position:absolute;pointer-events:none;will-change:transform,opacity;line-height:1;user-select:none}
+@keyframes egPop{from{transform:scale(.88);opacity:0}to{transform:none;opacity:1}}
+.eg-panel{animation:egPop .28s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes egFuse{0%,100%{box-shadow:0 0 40px #10b98155}35%{box-shadow:0 0 90px 18px #e879f9cc,inset 0 0 50px #e879f966}}
+.eg-fuse{animation:egFuse .9s ease-out}
+@keyframes egPulse{0%,100%{transform:none;filter:none}40%{transform:scale(1.25);filter:brightness(1.6) drop-shadow(0 0 8px #4ade80)}}
+.eg-pulse{animation:egPulse .8s ease-out}
+@keyframes egNewDrop{0%{transform:scale(1);box-shadow:0 0 0 #fbbf24}25%{transform:scale(1.07);box-shadow:0 0 26px 6px #fbbf24}60%{transform:scale(1.02);box-shadow:0 0 14px 2px #fde68a}100%{transform:none;box-shadow:none}}
+.eg-card.eg-newdrop{animation:egNewDrop 1.3s ease-out;border-color:#fbbf24!important}
+@keyframes egShine{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.eg-drop{position:relative;overflow:hidden}
+.eg-drop::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#ffffff40 50%,transparent 65%);background-size:200% 100%;animation:egShine 2.2s linear infinite;pointer-events:none}
+.eg-drop .em{animation:egBob 1.6s ease-in-out infinite}
+@keyframes egBob{50%{transform:translateY(-5px) scale(1.1)}}
+.eg-ccard,.eg-target{transition:transform .15s,box-shadow .15s}
+.eg-ccard:hover,.eg-target:hover{transform:translateY(-4px) scale(1.03);box-shadow:0 0 22px #a78bfa88}
+@media (prefers-reduced-motion:reduce){.eg-panel,.eg-drop::after,.eg-drop .em{animation:none}}
