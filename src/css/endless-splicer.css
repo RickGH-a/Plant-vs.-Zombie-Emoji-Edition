@@ -1,5 +1,5 @@
 /* Endless Gene Splicer Mode */
-body.eg-on #next-wave-btn,body.eg-on #field-resonance,body.eg-on #restart-game-btn,body.eg-on #game-speed-btn+#next-wave-btn{display:none!important}
+body.eg-on #next-wave-btn,body.eg-on #field-resonance,body.eg-on #restart-game-btn,body.eg-on #home-game-btn,body.eg-on #game-speed-btn+#next-wave-btn{display:none!important}
 .eg-portal{--p1:#10b981;--p2:#a855f7;--p3:#22d3ee;--pg:#10b981}
 .eg-portal .lbl small{display:block;font-size:9px;font-weight:700;opacity:.8;letter-spacing:.04em}
 #eg-hud{display:none;width:100%;box-sizing:border-box;margin-bottom:8px;padding:8px;border:1px solid #334155;border-radius:12px;background:linear-gradient(135deg,#052e2b,#1e1b4b)}
@@ -67,3 +67,13 @@ body.eg-on #eg-hud{display:block}
 .eg-lcard.cA{border-color:#fb7185}.eg-lcard.cB{border-color:#38bdf8}.eg-lcard.cC{border-color:#fbbf24}.eg-lcard.cD{border-color:#4ade80}.eg-lcard span{font-size:18px}
 .eg-badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.eg-badge{padding:3px 9px;border-radius:999px;background:#1e293b;border:1px solid #475569;font-size:12px;opacity:.45}.eg-badge.on{opacity:1;border-color:#fbbf24;color:#fde68a}
 .eg-graft{font-size:12px;color:#cbd5e1;line-height:1.6}
+
+/* right-rail tool panel */
+#eg-tools{display:none;width:100%;box-sizing:border-box;margin-bottom:8px;padding:8px;border:1px solid #334155;border-radius:12px;background:linear-gradient(135deg,#052e2b,#1e1b4b)}
+body.eg-on #eg-tools{display:block}
+.eg-tools-t{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#6ee7b7;margin-bottom:6px}
+.eg-tools-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eg-tools-g .eg-btn{width:100%;box-sizing:border-box;white-space:nowrap;text-align:center}.eg-tools-g .eg-btn.wide{grid-column:1/-1}
+/* Reset / Home are useless in this mode (main.css forces game buttons visible, so match its specificity) */
+body.eg-on #playing-screen:not(.hidden) #game-action-buttons button#restart-game-btn,
+body.eg-on #playing-screen:not(.hidden) #game-action-buttons button#home-game-btn{display:none!important}
