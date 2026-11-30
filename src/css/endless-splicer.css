@@ -1,5 +1,5 @@
 /* Endless Gene Splicer Mode */
-body.eg-on #next-wave-btn,body.eg-on #field-resonance,body.eg-on #restart-game-btn,body.eg-on #home-game-btn,body.eg-on #game-speed-btn+#next-wave-btn{display:none!important}
+body.eg-on #next-wave-btn,body.eg-on #field-resonance,body.eg-on #restart-game-btn,body.eg-on #home-game-btn,body.eg-on #game-flow-controls{display:none!important}
 .eg-portal{--p1:#10b981;--p2:#a855f7;--p3:#22d3ee;--pg:#10b981}
 .eg-portal .lbl small{display:block;font-size:9px;font-weight:700;opacity:.8;letter-spacing:.04em}
 #eg-hud{display:none;width:100%;box-sizing:border-box;margin-bottom:8px;padding:8px;border:1px solid #334155;border-radius:12px;background:linear-gradient(135deg,#052e2b,#1e1b4b)}
@@ -27,17 +27,19 @@ body.eg-on #eg-hud{display:block}
 .eg-pip.cA{background:#fb7185;color:#fb7185}.eg-pip.cB{background:#38bdf8;color:#38bdf8}.eg-pip.cC{background:#fbbf24;color:#fbbf24}.eg-pip.cD{background:#4ade80;color:#4ade80}
 /* lawn overlay */
 #eg-fx-layer{position:absolute;inset:0;z-index:11;pointer-events:none}
-.eg-ov{position:absolute;width:12.5%;height:20%}
+.eg-ov{position:absolute;width:12.5%;height:20%;contain:layout style}
 .eg-ov .ring{position:absolute;left:12%;right:12%;bottom:4%;height:22%;border-radius:50%;border:2px solid var(--tc,#cd7f32);box-shadow:0 0 8px var(--tc,#cd7f32);opacity:.8}
 .eg-ov.t0{--tc:#cd7f32}.eg-ov.t1{--tc:#cbd5e1}.eg-ov.t2{--tc:#fbbf24}.eg-ov.t3{--tc:#22d3ee}.eg-ov.t4{--tc:#a855f7}
-.eg-ov.t3 .ring{animation:egIri 2s linear infinite}.eg-ov.t4 .ring{box-shadow:0 0 14px #a855f7,0 0 4px #fff inset;animation:egIri 2.6s linear infinite}
-@keyframes egIri{0%{border-color:#22d3ee}50%{border-color:#e879f9}100%{border-color:#22d3ee}}
+.eg-ov.t4 .ring{box-shadow:0 0 14px #a855f7,0 0 4px #fff inset}
+/* ring colour shimmer: cross-fade a second ring (opacity only = GPU-composited, no per-frame repaint) */
+.eg-ov.t3 .ring::after,.eg-ov.t4 .ring::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #e879f9;box-shadow:0 0 8px #e879f9;opacity:0;animation:egIriOp 2s ease-in-out infinite}
+.eg-ov.t4 .ring::after{animation-duration:2.6s}
+@keyframes egIriOp{50%{opacity:1}}
 .eg-ov .lv{position:absolute;top:1%;right:3%;font-size:9px;font-weight:900;padding:0 4px;border-radius:999px;background:#0f172ad9;color:var(--tc);border:1px solid var(--tc);line-height:14px}
 .eg-ov .crown{display:none;position:absolute;top:-6%;left:50%;transform:translateX(-50%);font-size:13px;text-decoration:none}.eg-ov.t4 .crown{display:block}
 .eg-ov .pp{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:2px}
 .eg-ov.under .lv,.eg-ov.under .pp{display:none}.eg-ov.under .ring{opacity:.35}
-.eg-ov.clone{opacity:.7}.eg-ov.ready .ring{animation:egReady .8s ease-in-out infinite}
-@keyframes egReady{50%{box-shadow:0 0 18px #fde047;border-color:#fde047}}
+.eg-ov.clone{opacity:.7}.eg-ov.ready .ring::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #fde047;box-shadow:0 0 18px #fde047;opacity:0;animation:egIriOp .8s ease-in-out infinite}
 .eg-ov.halo .ring{border-style:dashed;animation:egSpin 2s linear infinite}.eg-ov.toxic::before{content:"";position:absolute;left:-100%;top:-50%;width:300%;height:200%;border-radius:12px;background:radial-gradient(circle,#84cc1626,transparent 70%)}
 .eg-ov.cloak{opacity:.6}@keyframes egSpin{to{transform:rotate(360deg)}}
 .eg-golem{position:absolute;width:12.5%;height:20%;display:flex;align-items:center;justify-content:center;font-size:34px;filter:drop-shadow(0 0 6px #a8a29e)}
@@ -68,12 +70,17 @@ body.eg-on #eg-hud{display:block}
 .eg-badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.eg-badge{padding:3px 9px;border-radius:999px;background:#1e293b;border:1px solid #475569;font-size:12px;opacity:.45}.eg-badge.on{opacity:1;border-color:#fbbf24;color:#fde68a}
 .eg-graft{font-size:12px;color:#cbd5e1;line-height:1.6}
 
-/* right-rail tool panel */
-#eg-tools{display:none;width:100%;box-sizing:border-box;margin-bottom:8px;padding:8px;border:1px solid #334155;border-radius:12px;background:linear-gradient(135deg,#052e2b,#1e1b4b)}
+/* right-rail tool panel (larger buttons, panel grows to fit) */
+#eg-tools{display:none;width:100%;box-sizing:border-box;margin-bottom:8px;padding:12px;border:1px solid #334155;border-radius:14px;background:linear-gradient(135deg,#052e2b,#1e1b4b)}
 body.eg-on #eg-tools{display:block}
-.eg-tools-t{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#6ee7b7;margin-bottom:6px}
-.eg-tools-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.eg-tools-g .eg-btn{width:100%;box-sizing:border-box;white-space:nowrap;text-align:center}.eg-tools-g .eg-btn.wide{grid-column:1/-1}
+.eg-tools-t{font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#6ee7b7;margin-bottom:8px}
+.eg-tools-g{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.eg-tools-g .eg-btn{width:100%;min-width:0;box-sizing:border-box;min-height:54px;padding:10px 8px;font-size:17px;font-weight:800;line-height:1.15;white-space:normal;text-align:center;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px}
+.eg-tools-g .eg-btn.wide{grid-column:1/-1;min-height:50px}
 /* Reset / Home are useless in this mode (main.css forces game buttons visible, so match its specificity) */
 body.eg-on #playing-screen:not(.hidden) #game-action-buttons button#restart-game-btn,
 body.eg-on #playing-screen:not(.hidden) #game-action-buttons button#home-game-btn{display:none!important}
+
+/* tutorial layers above the modal + FX */
+body.eg-tut #tut-root{z-index:100003}
+.eg-btn.tutb{background:#1d4ed8;border-color:#60a5fa}.eg-btn.tutb small{display:block;font-size:10px;opacity:.85;font-weight:700}
