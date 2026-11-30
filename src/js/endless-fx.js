@@ -7,7 +7,20 @@
     const rnd = (a, b) => a + Math.random() * (b - a);
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const reduce = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
-    let live = 0; const MAXLIVE = 260;
+    let live = 0; const MAXLIVE0 = 260;
+    // Adaptive quality: a cheap frame-time monitor scales particle counts down when the device struggles and
+    // back up when it recovers, so effects stay as rich as the machine allows without ever freezing the game.
+    let Q = 1, ema = 16.7, lastT = 0, monOn = false;
+    function monitor(ts) {
+        if (lastT) { const d = Math.min(120, ts - lastT); ema += (d - ema) * .06; const tgt = ema > 38 ? .25 : ema > 30 ? .45 : ema > 24 ? .7 : 1; Q += (tgt - Q) * (tgt < Q ? .25 : .03); }
+        lastT = ts; requestAnimationFrame(monitor);
+    }
+    function startMon() { if (!monOn) { monOn = true; requestAnimationFrame(monitor); } }
+    FX.quality = () => Q;
+    const cnt = n => Math.max(1, Math.round(n * Q * Math.max(.35, 1 - live / 300)));   // fewer new particles while many are already alive
+    // create big batches over a few frames instead of all at once (avoids a single long frame)
+    function chunked(n, fn) { let i = 0; (function step() { const end = Math.min(n, i + 14); for (; i < end; i++) fn(i); if (i < n) setTimeout(step, 16); })(); }
+    const maxLive = () => Math.round(MAXLIVE0 * Math.max(.4, Q));
     const TIER_COL = ['#cd7f32', '#cbd5e1', '#fbbf24', '#22d3ee', '#a855f7'];
     const tierIdx = L => L >= 11 ? 4 : L >= 8 ? 3 : L >= 5 ? 2 : L >= 3 ? 1 : 0;
     const CAT_COL = { A: '#fb7185', B: '#38bdf8', C: '#fbbf24', D: '#4ade80' };
@@ -50,7 +63,7 @@
     function rectOf(el) { try { const r = el.getBoundingClientRect(); if (r.width || r.height) return r; } catch (_) { } return null; }
     function centre(el) { const r = rectOf(el); return r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 2]; }
     function mk(css, html, cls) {
-        const e = document.createElement('div'); e.className = 'egfx-p' + (cls ? ' ' + cls : ''); e.style.cssText = css; if (html != null) e.textContent = html;
+        startMon(); const e = document.createElement('div'); e.className = 'egfx-p' + (cls ? ' ' + cls : ''); e.style.cssText = css; if (html != null) e.textContent = html;
         layer().appendChild(e); live++; return e;
     }
     function run(e, frames, opt, done) {
@@ -59,42 +72,42 @@
         a.oncancel = () => { try { e.remove(); } catch (_) { } };
     }
     function ring(x, y, col, size, dur, w) {
-        if (live > MAXLIVE) return;
+        if (live > maxLive()) return;
         const e = mk(`left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;border:${w || 4}px solid ${col};box-shadow:0 0 24px ${col},inset 0 0 18px ${col}`);
         run(e, [{ transform: 'scale(.1)', opacity: .95 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: dur || 650, easing: 'cubic-bezier(.1,.7,.3,1)' });
     }
     function glow(x, y, col, size, dur) {
-        if (live > MAXLIVE) return;
-        const e = mk(`left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle,${col} 0%,transparent 68%);mix-blend-mode:screen`);
+        if (live > maxLive()) return;
+        const e = mk(`left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle,${col} 0%,transparent 68%)`);
         run(e, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .35 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: dur || 700, easing: 'ease-out' });
     }
     function beam(x, y, col, w, dur) {
-        if (live > MAXLIVE) return;
+        if (live > maxLive()) return;
         w = w || 46; const h = Math.max(innerHeight, 600);
-        const e = mk(`left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h + 30}px;background:linear-gradient(to top,${col},${col}00);filter:blur(2px);transform-origin:50% 100%;mix-blend-mode:screen`);
+        const e = mk(`left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h + 30}px;background:linear-gradient(to top,${col},${col}00);transform-origin:50% 100%`);
         run(e, [{ transform: 'scaleX(.1) scaleY(.2)', opacity: 0 }, { transform: 'scaleX(1) scaleY(1)', opacity: .95, offset: .25 }, { transform: 'scaleX(.2) scaleY(1)', opacity: 0 }], { duration: dur || 900, easing: 'ease-out' });
     }
     function burst(x, y, o) {
         o = o || {}; if (reduce()) o.n = Math.min(o.n || 10, 4);
-        const n = Math.min(o.n || 14, Math.max(0, MAXLIVE - live)), syms = o.syms || ['✨', '⭐'], cols = o.cols || ['#fde68a'];
-        for (let i = 0; i < n; i++) {
+        const n = Math.min(cnt(o.n || 14), Math.max(0, maxLive() - live)), syms = o.syms || ['✨', '⭐'], cols = o.cols || ['#fde68a'];
+        chunked(n, i => {
             const a = rnd(0, Math.PI * 2), d = rnd(o.dist ? o.dist * .5 : 40, o.dist || 120), sz = rnd(o.min || 12, o.max || 26);
             const dot = !syms.length || Math.random() < (o.dots || 0);
-            const e = dot ? mk(`left:${x}px;top:${y}px;width:${sz * .5}px;height:${sz * .5}px;border-radius:50%;background:${pick(cols)};box-shadow:0 0 10px ${pick(cols)}`) : mk(`left:${x}px;top:${y}px;font-size:${sz}px`, pick(syms));
+            const e = dot ? mk(`left:${x}px;top:${y}px;width:${sz * .5}px;height:${sz * .5}px;border-radius:50%;background:${pick(cols)}${Q > .8 ? ';box-shadow:0 0 8px ' + pick(cols) : ''}`) : mk(`left:${x}px;top:${y}px;font-size:${sz}px`, pick(syms));
             const dx = Math.cos(a) * d, dy = Math.sin(a) * d, g = o.gravity == null ? 40 : o.gravity;
             run(e, [{ transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * .7}px),calc(-50% + ${dy * .7}px)) scale(1.1) rotate(${rnd(-120, 120)}deg)`, opacity: 1, offset: .55 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy + g}px)) scale(.4) rotate(${rnd(-240, 240)}deg)`, opacity: 0 }], { duration: rnd(o.t0 || 550, o.t1 || 1000), easing: 'cubic-bezier(.15,.7,.3,1)', delay: rnd(0, 120) });
-        }
+        });
     }
     function text(x, y, str, col, size, dur, rise) {
         const e = mk(`left:${x}px;top:${y}px;font-size:${size || 22}px;font-weight:900;color:${col || '#fff'};white-space:nowrap;text-shadow:0 0 12px ${col || '#fff'},0 2px 0 #000,0 0 3px #000;letter-spacing:.02em`, str);
         run(e, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-80%) scale(1.25)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-110%) scale(1)', opacity: 1, offset: .7 }, { transform: `translate(-50%,${-110 - (rise || 40)}%) scale(.95)`, opacity: 0 }], { duration: dur || 1500, easing: 'ease-out' });
     }
     function flash(col, a, dur) {
-        const e = mk(`inset:0;left:0;top:0;width:100%;height:100%;background:${col};mix-blend-mode:screen`);
+        const e = mk(`inset:0;left:0;top:0;width:100%;height:100%;background:${col}`);
         run(e, [{ opacity: 0 }, { opacity: a || .45, offset: .15 }, { opacity: 0 }], { duration: dur || 600, easing: 'ease-out' });
     }
     function vignette(col, dur) {
-        const e = mk(`left:0;top:0;width:100%;height:100%;box-shadow:inset 0 0 160px 40px ${col}`);
+        const e = mk(`left:0;top:0;width:100%;height:100%;background:radial-gradient(ellipse at center,transparent 45%,${col} 120%)`);
         run(e, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: dur || 1200 });
     }
     function shake(el, px, dur) {
@@ -104,13 +117,13 @@
         } catch (_) { }
     }
     function confetti(n, o) {
-        if (reduce()) n = Math.min(n, 12); n = Math.min(n, Math.max(0, MAXLIVE - live)); o = o || {};
+        if (reduce()) n = Math.min(n, 12); n = Math.min(cnt(n), Math.max(0, maxLive() - live)); o = o || {};
         const cols = o.cols || ['#f472b6', '#fbbf24', '#34d399', '#60a5fa', '#c084fc', '#fb7185'];
-        for (let i = 0; i < n; i++) {
+        chunked(n, () => {
             const x = rnd(0, innerWidth), w = rnd(6, 12), h = rnd(8, 16), dx = rnd(-120, 120), t = rnd(1500, 3000);
             const e = mk(`left:${x}px;top:-24px;width:${w}px;height:${h}px;background:${pick(cols)};border-radius:2px`);
-            run(e, [{ transform: 'translate(0,0) rotate(0) rotateY(0)', opacity: 1 }, { transform: `translate(${dx}px,${innerHeight * .55}px) rotate(${rnd(180, 540)}deg) rotateY(${rnd(180, 720)}deg)`, opacity: 1, offset: .75 }, { transform: `translate(${dx * 1.3}px,${innerHeight + 40}px) rotate(${rnd(360, 900)}deg)`, opacity: .9 }], { duration: t, delay: rnd(0, o.spread || 700), easing: 'cubic-bezier(.3,.1,.6,1)' });
-        }
+            run(e, [{ transform: 'translate(0,0) rotate(0) rotateY(0)', opacity: 1 }, { transform: `translate(${dx}px,${innerHeight * .55}px) rotate(${rnd(180, 540)}deg)${Q > .8 ? ' rotateY(' + rnd(180, 720) + 'deg)' : ''}`, opacity: 1, offset: .75 }, { transform: `translate(${dx * 1.3}px,${innerHeight + 40}px) rotate(${rnd(360, 900)}deg)`, opacity: .9 }], { duration: t, delay: rnd(0, o.spread || 700), easing: 'cubic-bezier(.3,.1,.6,1)' });
+        });
     }
     function banner(main, sub, col, dur) {
         const e = mk(`left:50%;top:34%;transform:translate(-50%,-50%);text-align:center;white-space:nowrap`, null, 'egfx-banner');
@@ -127,9 +140,9 @@
         setTimeout(() => { if (tick) clearInterval(tick); }, (dur || 900) + 80);
     }
     function helix(x, y, col) {
-        if (reduce()) return; const n = 10;
+        if (reduce()) return; const n = cnt(10);
         for (let i = 0; i < n; i++) {
-            const e = mk(`left:${x}px;top:${y}px;font-size:${rnd(16, 24)}px;filter:drop-shadow(0 0 8px ${col})`, i % 2 ? '🧬' : '✨'), fr = [];
+            const e = mk(`left:${x}px;top:${y}px;font-size:${rnd(16, 24)}px;text-shadow:0 0 8px ${col}`, i % 2 ? '🧬' : '✨'), fr = [];
             for (let k = 0; k <= 10; k++) { const t = k / 10, ang = t * Math.PI * 3 + i * 0.63; fr.push({ transform: `translate(calc(-50% + ${Math.sin(ang) * (30 + 20 * t)}px),calc(-50% - ${t * 150}px)) scale(${.5 + Math.sin(ang) * .3 + .4})`, opacity: k === 0 || k === 10 ? 0 : 1 }); }
             run(e, fr, { duration: 1300, delay: i * 60, easing: 'ease-out' });
         }
