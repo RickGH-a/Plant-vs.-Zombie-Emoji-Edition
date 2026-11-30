@@ -20,7 +20,16 @@ Unlocked on the **World 3 map** after clearing stage 19 (or with `?endless=1` / 
 New files (loaded after `lag-fix.js`):
 - `src/js/endless-abilities.js` – the 64 Universal DNA abilities + 6 archetype drivers (`window.EGA`)
 - `src/js/endless-splicer.js` – run state, roster/reserve, swap/recall/move, Mutation Lab (merge to any level), drafts, relics, waves, save/resume, map portal
+- `src/js/endless-tutorial.js` – interactive Endless tutorial (practice run; never touches saves/records)
 - `src/css/endless-splicer.css` – HUD, roster bar, level badges, modals
 
 Small hooks added to `main.js`: `plantProgress.endlessSplicer` is preserved by `normalizePlantProgress`, and sky sun / the base victory check are skipped while `window.__ENDLESS` is set.
 Run save key: `pvz_v69_endless_splicer_run`. Meta record: `plantProgress.endlessSplicer`.
+
+
+### Endless mode update
+- Sun-producing plants (Sunflower, Twin, Primal, Sun-shroom) are removed from the mode; more sun per stage (500 start, 450+100/stage).
+- Zombies can drop plant seeds mid-wave; they appear in the roster instantly.
+- Gene tools (Lab/Recall/Move/DNA/Save & Quit) live in the right rail; Reset/Home are hidden.
+- New `src/js/endless-fx.js` and `src/css/endless-fx.css`: merge, DNA, drop, wave, relic and stage effects with new sounds.
+- The Endless menu has a **📘 Tutorial** button. The main Beginner's Guide now also covers Speed, zombie ability warnings, training lessons, later worlds and Endless.
