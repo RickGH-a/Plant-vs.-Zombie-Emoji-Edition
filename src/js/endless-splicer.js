@@ -32,7 +32,7 @@
         ['discoveredAbilities', 'claimedMilestones', 'unlockedBadges'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; });
         return o;
     }
-    function saveMeta() { try { savePlantProgress(); } catch (_) { } }
+    function saveMeta() { if (window.__egTut) return; try { savePlantProgress(); } catch (_) { } }
     const BADGES = { gene_architect: ['🧬', 'Gene Architect', 'Reach Stage 10'], infinite_merger: ['♾️', 'Infinite Merger', 'Merge a plant to Lv.10'], omega_botanist: ['👑', 'Omega Botanist', 'Reach Stage 30'] };
     function checkBadges() {
         const m = meta(), add = id => { if (!m.unlockedBadges.includes(id)) { m.unlockedBadges.push(id); toast('🏅 Badge unlocked: ' + BADGES[id][1]); } };
@@ -143,13 +143,13 @@
 
     // ------------------------------------------------------------------ persistence
     function saveRun() {
-        if (!E || E.phase === 'GAMEOVER') return;
+        if (!E || E.phase === 'GAMEOVER' || window.__egTut) return;
         const lawn = plants.filter(p => p._egReg && !p._egClone && E.placed[p.id] && p.hp > 0).map(p => ({ key: p.type, level: E.placed[p.id].level, r: p.r, c: p.c, ratio: p.hp / p.maxHp }));
         const o = { v: 1, stage: E.stage, phase: E.phase === 'COMBAT' ? 'PREP' : E.phase, sun: sun, mutagen: E.mutagen, beans: energyBeans, roster: E.roster, relics: E.relics, lawn, draft: E.draft || null, pend: E.pendingReturn };
         try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (_) { }
     }
     function loadSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 && o.roster ? o : null; } catch (_) { return null; } }
-    function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (_) { } }
+    function clearSave() { if (window.__egTut) return; try { localStorage.removeItem(SAVE_KEY); } catch (_) { } }
     window.egHasSave = () => !!loadSave();
 
     // ------------------------------------------------------------------ UI scaffolding
@@ -212,7 +212,8 @@
                 <div class="eg-pills">${lv.length ? lv.map(l => `<button class="eg-pill t${tierOf(l)}${E.sel && E.sel.key === k && E.sel.level === l ? ' on' : ''}" data-k="${k}" data-l="${l}">Lv.${l}<b>×${rc(k, l)}</b></button>`).join('') : '<span class="eg-none">all deployed</span>'}</div>
                 <div class="eg-pips">${pipsHtml(k)}${a ? `<span class="eg-na">${a}</span>` : ''}</div></div>`;
         });
-        bar.innerHTML = h;
+        if (h === E._rh && bar.firstChild) return;   // identical markup: leave the DOM alone so in-progress clicks are never swallowed
+        E._rh = h; bar.innerHTML = h;
     }
     function hud() {
         if (!E || !SV.ui) return;
@@ -223,7 +224,8 @@
         $('eg-go').style.display = prep ? '' : 'none'; $('eg-save').style.display = prep ? '' : 'none';
         $('eg-recall').classList.toggle('on', E.tool === 'recall'); $('eg-move').classList.toggle('on', E.tool === 'move');
         const rel = {}; E.relics.forEach(r => { rel[r] = (rel[r] || 0) + 1; });
-        $('eg-relics').innerHTML = Object.keys(rel).map(id => { const r = RELICS.find(x => x.id === id); return `<span class="eg-relic" title="${esc(r.name + ': ' + r.desc)}">${r.icon}${rel[id] > 1 ? '×' + rel[id] : ''}</span>`; }).join('');
+        const relH = Object.keys(rel).map(id => { const r = RELICS.find(x => x.id === id); return `<span class="eg-relic" title="${esc(r.name + ': ' + r.desc)}">${r.icon}${rel[id] > 1 ? '×' + rel[id] : ''}</span>`; }).join('');
+        if (relH !== E._relH) { E._relH = relH; $('eg-relics').innerHTML = relH; }
         let hint = '';
         if (E.tool === 'recall') hint = '↩️ Click a lawn plant to return it to reserve.';
         else if (E.tool === 'move') hint = E.moveFrom ? '↔️ Now click the tile to move/swap it to.' : '↔️ Click a lawn plant, then the destination tile.';
@@ -397,7 +399,7 @@
         if (isRunning) toggleGame();
         SV.prev = { level: currentLevel, tier: currentTier, deck: selectedDeck.slice() };
         hideScreens(); buildUI(); closeModal2();
-        currentLevel = 19; currentTier = 1; window.__ENDLESS = true; document.body.classList.add('eg-on');
+        currentLevel = 19; currentTier = 1; window.__ENDLESS = true; document.body.classList.add('eg-on'); placeSpeed(true);
         $('playing-screen').classList.remove('hidden'); document.body.dataset.world = '3';
         const nm = $('playing-level-name'); if (nm) nm.textContent = '🧬 Endless Rift';
         window.__egAllowReset = true; try { resetGame(); } finally { window.__egAllowReset = false; } MAX_ENERGY_BEANS = 5;
@@ -421,7 +423,15 @@
     window.egStartNew = function () { clearSave(); closeModal2(); startRun(null); };
     window.egResume = function () { const s = loadSave(); closeModal2(); if (s) startRun(s); else startRun(null); };
     window.egSaveQuit = function () { if (!E) return; saveRun(); toast('💾 Run saved'); egExit(true); };
+    // the Speed button joins the Music / Pause panel while Endless is running, and goes home afterwards
+    function placeSpeed(on) {
+        const b = $('game-speed-btn'), acts = $('game-action-buttons'), flow = $('game-flow-controls'); if (!b || !acts || !flow) return;
+        if (on) { acts.appendChild(b); b.setAttribute('data-game-action', 'speed'); }
+        else { flow.insertBefore(b, flow.firstChild); b.removeAttribute('data-game-action'); }
+        try { updateGameFlowControls(); } catch (_) { }
+    }
     function cleanupMode() {
+        placeSpeed(false);
         window.__ENDLESS = false; window.__egLevel = 0; document.body.classList.remove('eg-on');
         if (isRunning) toggleGame(); closeModal2(); EGA.reset();
         ovMap.forEach(o => o.el.remove()); ovMap.clear(); E = null; window.__egState = null;
@@ -453,6 +463,7 @@
         const p = POOL[tier].filter(okType); return p[rint(p.length)];
     }
     function buildWave(S, w) {
+        if (window.__egTut) return [{ t: 1500, type: 'basic' }, { t: 7000, type: 'basic' }, { t: 12500, type: 'cone' }];   // gentle tutorial wave
         let n = Math.floor((4 + 1.1 * S) * 1.4); n = Math.min(n, 90);   // each stage = one wave, sized like the original wave 4
         const dur = 9000 + 4 * 1200 + Math.min(10000, S * 200), list = [];
         for (let i = 0; i < n; i++) list.push({ t: i / n * dur, type: pickType(S) });
@@ -474,7 +485,8 @@
         if (!E || E.phase !== 'COMBAT' || z._egClone) return;
         E.drops = E.drops || 0; if (E.drops >= 10) return;
         const big = z._egBoss ? 1 : (z.maxHp >= 500 ? .18 : .06);
-        if (Math.random() >= big + .004 * Math.min(10, E.stage)) return;
+        const forced = window.__egTut && !E._tutDrop; if (forced) E._tutDrop = 1;
+        if (!forced && Math.random() >= big + .004 * Math.min(10, E.stage)) return;
         const seed = rollAwardSeed(E.roster, ALL_KEYS); E.drops++;
         addReserve(seed.plantKey, seed.level, 1); renderRoster(); hud();
         const info = pinfo(seed.plantKey);
@@ -558,7 +570,9 @@
         try { fxLabel('STAGE ' + E.stage, 50, 45, '#a7f3d0', 30); } catch (_) { }
     }
     function egGameOver() {
-        if (!E || E.phase === 'GAMEOVER') return; E.phase = 'GAMEOVER'; const S = E.stage;
+        if (!E || E.phase === 'GAMEOVER') return;
+        if (window.__egTut && window.__egTutFail) { zombies = []; try { initLawnmowers(); } catch (_) { } return window.__egTutFail(); }
+        E.phase = 'GAMEOVER'; const S = E.stage;
         if (isRunning) toggleGame(); const m = meta(); if (S > m.bestStage) m.bestStage = S; checkBadges(); saveMeta(); clearSave();
         modal(`<div class="eg-reward"><h2>🧟 The Rift consumed your lawn</h2><p>You reached <b>Stage ${S}</b> (best: ${m.bestStage}).</p>
             <p class="eg-dim">Highest plant level ${m.highestPlantLevel} · abilities discovered ${m.discoveredAbilities.length}/64 · relics ${E.relics.length}</p>
@@ -654,7 +668,7 @@
         modal(`<div class="eg-reward"><h2>🧬 Endless Rift — Gene Splicer</h2>
             <p class="eg-dim">Endless single-wave stages. Own a finite roster, merge plants in the Mutation Lab, and graft 64 Universal DNA abilities onto whole species. Sun and mutagen come only from stage grants.</p>
             <p>Best stage <b>${m.bestStage}</b> · Highest plant level <b>${m.highestPlantLevel}</b> · DNA discovered <b>${m.discoveredAbilities.length}/64</b></p>
-            <div class="eg-actions">${s ? `<button class="eg-btn go" onclick="egResume()">▶️ Resume Stage ${s.stage}</button>` : ''}<button class="eg-btn ${s ? '' : 'go'}" onclick="egStartNew()">🧬 ${s ? 'New Run (discard save)' : 'Start Run'}</button><button class="eg-btn" onclick="egCloseMenu()">Back</button></div></div>`);
+            <div class="eg-actions"><button class="eg-btn tutb" onclick="egStartTutorial()">📘 Tutorial${(() => { try { return localStorage.getItem('pvzEgTutDone') ? '' : ' <small>NEW? start here</small>'; } catch (_) { return ''; } })()}</button>${s ? `<button class="eg-btn go" onclick="egResume()">▶️ Resume Stage ${s.stage}</button>` : ''}<button class="eg-btn ${s ? '' : 'go'}" onclick="egStartNew()">🧬 ${s ? 'New Run (discard save)' : 'Start Run'}</button><button class="eg-btn" onclick="egCloseMenu()">Back</button></div></div>`);
     };
     window.egCloseMenu = function () { closeModal2(); };
     window.__egDebug = { get E() { return E; }, EGA, startRun, rollAwardSeed, stageClear, egCell, buildWave, spawnZ };
