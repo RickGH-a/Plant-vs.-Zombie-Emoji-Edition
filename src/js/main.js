@@ -6710,7 +6710,7 @@
             add({ id: 'start-intro', title: 'The Start Battle button', target: () => $id('home-start-btn'), next: true,
                 text: `This big <b>⚔️ Start Battle!</b> button is how you begin a game: you pick a stage and Zombie Level, then build your plant team. We will press it in a moment &mdash; first, the other home-screen panels.` });
             add({ id: 'map-info', title: 'Adventure Map', target: () => $id('home-map-btn'), next: true,
-                text: `<b>🗺️ Adventure Map</b> lets you browse all 4 worlds (34 stages) and choose a stage and Zombie Level without starting a battle. Each stage shows the <b>stars</b> you have earned in total (up to 21), and picking a stage shows the stars for each Zombie Level. A &#128274; stage unlocks when you clear the one before it.` });
+                text: `<b>🗺️ Adventure Map</b> lets you browse all 4 worlds (34 stages) and choose a stage and Zombie Level without starting a battle. Each stage shows the <b>stars</b> you have earned in total (up to 21), and picking a stage shows the stars for each Zombie Level. A &#128274; stage unlocks when you clear the one before it. Each world also has short <b>🎓 Training lessons</b> (a free fertilizer gift the first time), and after clearing World 3 stage 19 a <b>🧬 Endless Rift</b> portal opens an endless roguelite mode with its own tutorial.` });
             add({ id: 'encyclopedia', title: 'Plant & Zombie Guide', target: () => $id('home-guide-btn'), next: true,
                 text: `The <b>📖 Plant &amp; Zombie Guide</b> is an encyclopedia of every plant and zombie, with stats and abilities &mdash; including the elite DNA-mutant zombies of World 3 and physics zombies of World 4.` });
             add({ id: 'store-open', title: 'Unlocking plants (1/2): the Store', target: () => $id('home-store-btn'), done: () => isShown('plant-store-screen'),
@@ -6784,6 +6784,8 @@
                 text: `Plant it on the tile right next to your Sunflower. It automatically shoots zombies in its lane.` });
             add({ id: 'g-cost-info', title: 'Watching your sun', target: () => [$id('sun-count') && $id('sun-count').parentElement, $id('game-seeds-bar')], next: true,
                 text: `See how your sun dropped? You can only plant when you can afford it. After planting, a seed also goes on <b>cooldown</b> before you can use it again. Collect falling suns to keep planting.` });
+            add({ id: 'g-speed', title: 'Game speed ⏩', target: () => $id('game-speed-btn'), next: true,
+                text: `The <b>⏩ Speed</b> button cycles the whole battle through <b>1×, 2×, 3× and 5×</b>. Speed things up while you wait for a wave, then drop back to 1× when you need to react carefully. Next to it, <b>⏭️ Next Wave</b> (where available) adds the next wave's zombies to the current one for a bigger, faster fight.` });
             add({ id: 'g-bean-info', title: 'Energy Beans 🫘', target: () => $id('energy-bean-btn'), next: true,
                 text: `This is your <b>Energy Bean</b> stock (you have 1, up to 4 &mdash; Gardener Rank raises the cap). A bean is <b>Plant Food</b>: it gives one plant a powerful special ability. You get more from glowing Energy Zombies.` });
             add({ id: 'g-zombie', title: 'A zombie appears! 🧟', target: () => $id('lawn-board'), next: true, nextLabel: 'Got it',
@@ -6796,8 +6798,10 @@
                 text: `Now click your <b>Peashooter</b> to give it Plant Food!` });
             add({ id: 'g-defeat', title: 'Defend your lawn', target: () => $id('lawn-board'), done: () => !zombies.includes(tut.zombie),
                 text: `Watch your super-powered Peashooter defeat the zombie!` });
+            add({ id: 'g-warn', title: 'Zombie ability warnings ⚠️', target: () => $id('lawn-board'), next: true,
+                text: `Special zombies <b>telegraph their abilities</b>: a warning appears, then the ability fires with its own visual effect &mdash; a charging bull, chickens released by a wrangler, tombstones raising zombies, and more. Learn each warning and you can dodge or counter it: place walls, move defenders, or use Plant Food at the right moment. The <b>📖 Plant &amp; Zombie Guide</b> lists every zombie's abilities.` });
             add({ id: 'g-wrap', title: "You're ready! 🎉", target: () => $id('game-seeds-bar'), next: true, nextLabel: 'Finish guide',
-                text: `Nice work! A few last tips: the <b>🧹 Remove</b> tool digs up a plant, <b>🔄 Reset</b> restarts and <b>🏠 Home</b> leaves. Each new wave is announced with a warning horn &mdash; survive every wave to win and earn first-clear 🧪. After a win, <b>➡️ Next Level</b> takes you straight to the next stage. After every battle you will see the <b>XP</b> you earned, and any plant that reached a new <b>Mastery</b> tier gets its own celebration. Real zombie waves start now &mdash; good luck!` });
+                text: `Nice work! A few last tips: the <b>🧹 Remove</b> tool digs up a plant, <b>🔄 Reset</b> restarts and <b>🏠 Home</b> leaves. Plants have <b>five levels</b> with new abilities, so upgrade your favourites with 🧪 fertilizer. Later worlds add <b>cannon, tomb and chicken zombies</b> (World 2), <b>DNA mutants</b> (World 3) and <b>physics zombies</b> with the <b>Fundamental Field</b> power (World 4); each world has short <b>🎓 training lessons</b> on its map, and the <b>🧬 Endless Rift</b> (World 3 map, after stage 19) is a separate endless mode with its own tutorial. Each new wave is announced with a warning horn &mdash; survive every wave to win and earn first-clear 🧪. After a win, <b>➡️ Next Level</b> takes you straight to the next stage. After every battle you will see the <b>XP</b> you earned, and any plant that reached a new <b>Mastery</b> tier gets its own celebration. Real zombie waves start now &mdash; good luck!` });
             return S;
         }
 
